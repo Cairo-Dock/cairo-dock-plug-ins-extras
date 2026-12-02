@@ -13,11 +13,11 @@ This project is split in 3 parts:
   - Cairo-Dock-Plug-ins (a collection of views, applets, animations, effects, etc. - https://github.com/Cairo-Dock/cairo-dock-plug-ins)
   - Cairo-Dock-Plug-ins-Extras (a collection of third-party applets written in any language - https://github.com/Cairo-Dock/cairo-dock-plug-ins-extras)
 
-The Cairo-Dock-Session project aims to provide an easy way to install a session that is desktop agnostic and uses Cairo-Dock as a Shell (the main interface).
-
 
 Installation
 ------------
+
+_Warning_: the plug-ins in this repository have not been updated for a while and are generally unmaintained. Since they typically depend on third-party services, it is likely that they don't work anymore. If some of them are interesting to you, consider adopting them -- they are written using a simple API, that makes it easy to work on them. See [here](https://github.com/Cairo-Dock/cairo-dock-core/wiki/Writing-an-applet#writing-easily-an-applet-in-your-favorite-language-python-ruby-vala-mono-bash-etc) for more information on how to contribute.
 
 Please see the [Wiki](https://github.com/Cairo-Dock/cairo-dock-core/wiki/Installation) for general information about installing Cairo-Dock.
 
