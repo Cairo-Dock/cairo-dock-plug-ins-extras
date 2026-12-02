@@ -25,6 +25,9 @@ from CDApplet import CDApplet, _
 from os import popen
 import dbus
 
+from dbus.mainloop.glib import DBusGMainLoop
+DBusGMainLoop(set_as_default=True)
+
 try:
 	from gobject import timeout_add, source_remove
 except:

@@ -25,6 +25,10 @@ try:
 except:
 	from gi.repository import Gtk as gtk
 
+import dbus
+from dbus.mainloop.glib import DBusGMainLoop
+DBusGMainLoop(set_as_default=True)
+
 import subprocess
 sys.path.append("/usr/share/pyshared")
 from CDApplet import *
