@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 # twisted and deluge are currently not available for python3
 #
 # This is a part of the external applets for Cairo-Dock

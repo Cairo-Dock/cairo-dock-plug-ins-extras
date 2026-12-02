@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 # -.- coding: utf-8 -.-
 ### The name of this applet is "SubDock"; it is placed in a folder named "demo_python", with a file named "auto-load.conf" which describes it.
 ### Copy this folder into ~/.config/cairo-dock/third-party to let the dock register it automatically.
