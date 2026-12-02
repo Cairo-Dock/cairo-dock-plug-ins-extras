@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 
 # This is a part of the external applets for Cairo-Dock
 # Copyright : (C) 2011 by Fabounet
@@ -31,6 +31,9 @@ from os import popen
 import subprocess
 import dbus
 import re
+
+from dbus.mainloop.glib import DBusGMainLoop
+DBusGMainLoop(set_as_default=True)
 
 # a simple decoder for BitTorrent's torrent encoding format, bencode.
 # taken from http://effbot.org/zone/bencode.htm

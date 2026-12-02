@@ -24,12 +24,12 @@ import sys
 import os.path
 import subprocess
 
-from gi.repository import GLib as glib
-from gi.repository import GObject as gobject
+import gi
+from gi.repository import GLib, Gio
 
-import dbus
 import gettext
 from CDApplet import CDApplet, _
+
 
 # Virtual base class
 class BrightnessManager:
@@ -49,40 +49,42 @@ class GSD(BrightnessManager):
 		self.bus_name = 'org.gnome.SettingsDaemon.Power'
 		self.object_path = '/org/gnome/SettingsDaemon/Power'
 		self.iface_name = 'org.gnome.SettingsDaemon.Power.Screen'
-		self.iface_name_props = 'org.freedesktop.DBus.Properties'
 		self.iface = None
-		self.iface_props = None
 		
 		# connect to the PowerManager
-		self.bus = dbus.SessionBus()
-		self.bus.watch_name_owner(self.bus_name, self.on_name_owner_changed)
+		Gio.bus_watch_name(Gio.BusType.SESSION, self.bus_name,
+			Gio.BusNameWatcherFlags.NONE, self.on_name_appeared, self.on_name_vanished)
 		
-	def _brightness_changed(self, interface, changed, invalidated, path):
-		if 'Brightness' in changed:
-			self.brightness = changed['Brightness']
+		
+	def props_changed(self, interface, changed, invalidated):
+		tmp = changed.unpack()
+		if 'Brightness' in tmp:
+			self.brightness = tmp['Brightness']
 			self.display(self.brightness)
 		
-	def on_name_owner_changed(self,connection_name):
-		#print("on_name_owner_changed:",connection_name)
-		if len(connection_name) == 0:
-			self.valid = False
-			self.iface = None
-			self.iface_props = None
-		else:
-			#print(">> connecting to PM...")
-			# get the remote objects on the bus
-			bus_object = self.bus.get_object(connection_name, self.object_path)
-			self.iface = dbus.Interface(bus_object, self.iface_name)
-			self.iface_props = dbus.Interface(bus_object, self.iface_name_props)
-			self.valid = True
-			
-			# listen for brightness changes
-			self.bus.add_signal_receiver(self._brightness_changed, dbus_interface='org.freedesktop.DBus.Properties', signal_name = 'PropertiesChanged', bus_name=self.bus_name, path=self.object_path, path_keyword = 'path')
-			
-			# get the current value and display it
-			self.brightness = self.iface_props.Get('org.gnome.SettingsDaemon.Power.Screen', 'Brightness')
-			#print(">> current brightness:", self.brightness)
-			self.display(self.brightness)
+	def on_name_vanished(self, conn, name):
+		self.valid = False
+		self.iface = None
+	
+	def on_name_appeared(self, conn, name, owner):
+		#print(">> connecting to PM...")
+		self.valid = True
+		# get the remote objects on the bus
+		self.iface = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SESSION,
+			Gio.DBusProxyFlags.GET_INVALIDATED_PROPERTIES | Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+			None, # DBusInterfaceInfo
+			self.bus_name,
+			self.object_path,
+			self.iface_name,
+			None) # GCancellable
+		
+		# listen for brightness changes
+		self.iface.connect('g-properties-changed', self.props_changed)
+		
+		# get the current value and display it
+		self.brightness = self.iface.get_cached_property('Brightness').unpack()
+		#print(">> current brightness:", self.brightness)
+		self.display(self.brightness)
 	
 	def up(self):
 		if self.iface is None:
@@ -99,50 +101,83 @@ class KDE(BrightnessManager):
 	def __init__(self, display):
 		BrightnessManager.__init__(self, display)
 		self.bus_name = 'org.kde.Solid.PowerManagement'
-		self.object_path = '/org/gnome/SettingsDaemon/Power'
+		self.object_path = '/org/kde/Solid/PowerManagement/Actions/BrightnessControl'
 		self.iface_name = 'org.kde.Solid.PowerManagement.Actions.BrightnessControl'
+		self.br_max = 0
+		self.br_min = 0
+		self.brightness = 0
 
 		# connect to the PowerManager
-		self.bus = dbus.SessionBus()
-		self.bus.watch_name_owner(self.bus_name, self.on_name_owner_changed)	
+		Gio.bus_watch_name(Gio.BusType.SESSION, self.bus_name,
+			Gio.BusNameWatcherFlags.NONE, self.on_name_appeared, self.on_name_vanished)
 	
-	def _brightness_changed(self, new_value):
-		self.brightness = new_value
-		self.display(self.brightness)
+	def display_brightness(self):
+		# note: values are (kind of) arbitrary, convert to percentage instead
+		self.display( int (100.0 * (self.brightness - self.br_min) / (self.br_max - self.br_min) ) )
+	
+	def on_signal(self, proxy, sender, signal_name, par):
+		if signal_name == 'brightnessChanged':
+			self.brightness = par.unpack()[0] # should be one int
+			self.display_brightness()
+		elif signal_name == 'brightnessMinChanged':
+			# note: updates are not atomic, we do our best to refresh the displayed value
+			self.br_min = par.unpack()[0] # should be one int
+			self.display_brightness()
+		elif signal_name == 'brightnessMaxChanged':
+			self.br_max = par.unpack()[0] # should be one int
+			self.display_brightness()
+	
+	def on_name_vanished(self, conn, name):
+		self.valid = False
+		self.iface = None
+	
+	def on_name_appeared(self, conn, name, owner):
+		#print(">> connecting to PM...")
+		self.valid = True
+		# get the remote objects on the bus
+		self.iface = Gio.DBusProxy.new_for_bus_sync(Gio.BusType.SESSION,
+			Gio.DBusProxyFlags.GET_INVALIDATED_PROPERTIES | Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+			None, # DBusInterfaceInfo
+			self.bus_name,
+			self.object_path,
+			self.iface_name,
+			None) # GCancellable
+	
+		# get the current value and display it
+		self.brightness = self.iface.brightness()
+		self.br_max = self.iface.brightnessMax()
+		self.br_min = self.iface.brightnessMin()
 		
-	def on_name_owner_changed(self,connection_name):
-		#print("on_name_owner_changed:",connection_name)
-		if len(connection_name) == 0:
+		if self.br_max <= self.br_min:
 			self.valid = False
-			self.iface = None
-		else:
-			print(">> connecting to PM...")
-			# get the remote object on the bus
-			bus_object = self.bus.get_object(connection_name, self.object_path)
-			self.iface = dbus.Interface(bus_object, self.iface_name)
-			self.valid = True
-			
-			# listen for brightness changes
-			self.bus.add_signal_receiver(self._brightness_changed, dbus_interface=self.iface_name, signal_name = 'brightnessChanged', bus_name=self.bus_name, path=self.object_path)
-			
-			# get the current value and display it
-			self.brightness = self.iface.brightness()
-			print(">> current brightness:", self.brightness)
-			self.display(self.brightness)
+			return
+		
+		self.display_brightness()
+		
+		self.iface.connect('g-signal', self.on_signal)
+		
 	
 	def up(self):
 		if not self.iface:
 			return
-		self.brightness = self.iface.brightness()
-		if self.brightness < 100:
-			self.iface.setBrightness(self.brightness+5)
+		if self.brightness == self.br_max:
+			return
+		new_br = int(self.brightness + 0.05 * (self.br_max - self.br_min))
+		if new_br > self.br_max:
+			new_br = self.br_max
+		self.brightness = new_br # in case we get multiple scroll events before we receive the update signal
+		self.iface.setBrightness('(i)', new_br)
 
 	def down(self):
 		if not self.iface:
 			return
-		self.brightness = self.iface.brightness()
-		if self.brightness > 0:
-			self.iface.StepDown(self.brightness-5)
+		if self.brightness == self.br_min:
+			return
+		new_br = int(self.brightness - 0.05 * (self.br_max - self.br_min))
+		if new_br < self.br_min:
+			new_br = self.br_min
+		self.brightness = new_br # in case we get multiple scroll events before we receive the update signal
+		self.iface.setBrightness('(i)', new_br)
 	
 
 ####################

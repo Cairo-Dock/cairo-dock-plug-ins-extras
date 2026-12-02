@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 
 # This is a part of the external applets for Cairo-Dock
 # Copyright : (C) 2013 by Fabounet
@@ -22,6 +22,10 @@
 ####################
 from __future__ import print_function  # must be on the first line
 import dbus
+
+from dbus.mainloop.glib import DBusGMainLoop
+DBusGMainLoop(set_as_default=True)
+
 from time import localtime, strftime
 from os.path import abspath
 from CDApplet import CDApplet, _

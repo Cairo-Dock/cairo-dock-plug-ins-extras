@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/python3
 
 # This is a part of the external Liferea applet for Cairo-Dock
 #
@@ -26,6 +26,10 @@
 import dbus, os, subprocess
 from time import sleep
 from util import log
+
+from dbus.mainloop.glib import DBusGMainLoop
+DBusGMainLoop(set_as_default=True)
+
 from CDApplet import CDApplet, _
 
 class Applet(CDApplet):
